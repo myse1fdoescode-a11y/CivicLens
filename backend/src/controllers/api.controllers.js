@@ -1,8 +1,9 @@
 const HttpError = require('../helpers/HttpError')
-const findIssueByID = require('../helpers/findIssueByID')
+const Issue = require('../models/api.model')
 // ? Temporary issue method
 
-class Issue  {
+// Initial mock-database
+/*class Issue  {
     static issues = [];
     
     constructor (title,description,category) {
@@ -15,7 +16,7 @@ class Issue  {
         Issue.issues.push(this)
     }
 
-    resolve(resolveNote=null) {
+    resolve(resolveNote) {
         const date = new Date().toLocaleString()
         this.status = `Resolved at ${date}`
         if (resolveNote) {
@@ -24,81 +25,106 @@ class Issue  {
         return this.status
     }
 
-    updateIssue(description,isResolved) {
+    updateIssue(description,isResolved,resolveNote) {
         if (description) {
             this.description = description
         }
         if (isResolved) {
-            this.resolve()
+            this.resolve(resolveNote)
         }
     }
+}*/
+
+const getAllIssues = async function(req, res) {
+    const issues = await Issue.findAll()
+    res.status(201).send(issues)
 }
 
-const getAllIssues = function(req, res) {
-    res.send(Issue.issues) 
-}
-
-const getIssueById = function(req, res) {
-    const foundIssue = findIssueByID(req,Issue.issues)
+const getIssueByPK = async function(req, res) {
+    const { id } = req.params
+    const foundIssue = await Issue.findByPk(id)
     if (!foundIssue) {
         throw new HttpError(404,'Issue not found');
     }
-    res.send(foundIssue)
+    res.status(200).send(foundIssue)
 }
 
-const createIssue = function(req, res) {
+const createIssue = async function(req, res) {
+    console.log("Create issue controller hit")
     const { title, description, category} = req.body
-    if (!title || !description || ! category) {
+    if (!title || !description || !category) {
         throw new HttpError(400,"Missing required fields")
     }
-    const newIssue = new Issue(title,description,category)
+    
+    const newIssue = await Issue.create({title,description,category});
+    
     res.status(200).json({
-        message: "Issue created"
+        message: "Issue created",
+        title: newIssue.title
     })
 }
 
-const updateIssue = function(req, res) {
-    const { description, isResolved } = req.body
-
-    const foundIssue = findIssueByID(req,Issue.issues)
+/* 
+TODO: 
+    * Find out how to use model.update with sequalize
+    * create helper function similar to class function above
+    
+    ! Answer
+    * after retreiving an instance you can use the .update() method on the instance
+    * the same as .create():
+        * the objects you specify must match with the column names by name.
+        * Only the objects specified will be added
+*/
+const updateIssue = async function(req, res) {
+    const { description, status, resolveNote } = req.body;
+    const { id } = req.params
+    const foundIssue = await Issue.findByPk(id);
+    
     if (!foundIssue) {
-        throw new HttpError(404,"Issue not found")
+        throw new HttpError(404,"Issue not found");
     }
-    if (!description && isResolved) {
-        throw new HttpError(400,"Missing required fields")
+    if (!description && !status) {
+        throw new HttpError(400,"Missing required fields");
     }
-    foundIssue.updateIssue(description,isResolved)
+
+    if (description) foundIssue.description = description
+    
+    if (status) {
+        if (!Issue.getAttributes().status.values.includes(status)) {
+            throw new HttpError(400,"Invalid status")
+        }
+
+        foundIssue.status = status
+        
+        if (status === Issue.getAttributes().status.values[2] && resolveNote) {
+            foundIssue.resolveNote = resolveNote
+        }
+    } 
+    await foundIssue.save();
+    
     res.status(200).json({
         message: "Updated issue"
-    })
+    });
 
 }
 
-const deleteIssue = function(req, res) {
-    const foundIssue = findIssueByID(req,Issue.issues)
+const deleteIssue = async function(req, res) {
+    const { id } = req.params
+    const foundIssue = await Issue.findByPk(id)
     if (!foundIssue) {
-        throw new HttpError(404,"Issue not found")
+        throw new HttpError(404,"Issue not found");
     }
-    const index = Issue.issues.indexOf(foundIssue)
-    Issue.issues.splice(index,1)
+    await foundIssue.destroy();
     res.status(200).json({
-        message: "Issue deleted"
+        message: "Issue deleted"  
     })
 
 }
 
 module.exports = {
     getAllIssues, 
-    getIssueById, 
+    getIssueByPK, 
     createIssue, 
     updateIssue, 
     deleteIssue 
 }
-
-/*
-    * Need to figure out how 
-    * create and update would receive info
-    
-    ! Answer:
-        * Every controller is given access to req and res
-*/

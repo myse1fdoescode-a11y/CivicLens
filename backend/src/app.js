@@ -2,21 +2,30 @@ require('dotenv').config()
 const express = require("express")
 const cors = require('cors')
 const app = express()
-const apiRoutes = require('./routes/api.routes')
-const errorHandler = require('./middleware/errorHandler')
+
+const db = require('./config/db')
 
 const PORT = process.env.PORT
 const HOST = process.env.HOST
 
-app.use(express.json())
-app.use(cors({ origin: "https://localhost:4000"}))
-app.use(apiRoutes)
-app.use(errorHandler)
+const apiRoutes = require('./routes/api.routes')
+const authRoutes = require('./routes/auth.routes')
+const errorHandler = require('./middleware/errorHandler')
 
-app.listen(PORT,HOST, () => {
+app.use(express.json())
+app.use(cors({ origin: "https://localhost:3000"}))
+app.use(apiRoutes)
+app.use(authRoutes)
+app.use(errorHandler)
+const startServer = async function () {
     try {
+        await db.authenticate()
+        await db.sync()
+        console.log("[db] connected & synced")
+
         console.log(`[server] running on ${HOST}:${PORT}`)
     } catch (error) {
         console.log(error)
     }
-})
+}
+app.listen(PORT,HOST,startServer)
