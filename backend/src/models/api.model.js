@@ -10,6 +10,15 @@ const Issue = sequelize.define(
             autoIncrement: true,
             allowNull: false
         },
+        userId: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            references: {
+                model: "users",
+                key: 'id'
+            },
+            onDelete: "SET NULL"
+        },
         title: {
             type: DataTypes.STRING(50),
             allowNull: false

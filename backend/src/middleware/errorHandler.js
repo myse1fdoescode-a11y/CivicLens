@@ -1,12 +1,17 @@
 const errorHandler = function (error,req,res,next) {
-
-    const log = `${message}: ${new Date().toISOString()}`
     console.error(error)
     
     if (!error.status) {
         error.status = 500
-        error.message = "Database Error"
+        error.message = "Internal Error"
     }
+    if (error.status === 400) {
+        res.status(error.status).json({
+            message: error.message,
+            missingFields: req.missingFields
+        })
+    }
+
     res.status(error.status).json({
         message : error.message
     })

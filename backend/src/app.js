@@ -11,12 +11,16 @@ const HOST = process.env.HOST
 const apiRoutes = require('./routes/api.routes')
 const authRoutes = require('./routes/auth.routes')
 const errorHandler = require('./middleware/errorHandler')
+const rateLimiter = require('./middleware/rateLimeter')
+const authToken = require("./middleware/authToken")
 
+app.use(rateLimiter)
 app.use(express.json())
 app.use(cors({ origin: "https://localhost:3000"}))
-app.use(apiRoutes)
 app.use(authRoutes)
+app.use(authToken,apiRoutes)
 app.use(errorHandler)
+
 const startServer = async function () {
     try {
         await db.authenticate()

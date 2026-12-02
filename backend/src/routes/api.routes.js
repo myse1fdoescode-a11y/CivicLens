@@ -1,6 +1,7 @@
 const router = require('express').Router()
 const {
-    getAllIssues, 
+    getAllIssues,
+    getIssuesByUser,
     getIssueByPK, 
     createIssue, 
     updateIssue, 
@@ -8,7 +9,8 @@ const {
 } = require("../controllers/api.controllers")
 
 router.get('/issues', getAllIssues)
-router.get('/issues/:id',getIssueByPK)
+router.get('/issues/user/:id',getIssuesByUser)
+router.get('/issues/id/:id',getIssueByPK)
 
 router.post('/issues', createIssue)
 

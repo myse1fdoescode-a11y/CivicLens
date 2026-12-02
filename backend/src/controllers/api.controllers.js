@@ -1,4 +1,5 @@
 const HttpError = require('../helpers/HttpError')
+const findMissing = require("../helpers/findMissing")
 const Issue = require('../models/api.model')
 // ? Temporary issue method
 
@@ -37,7 +38,7 @@ const Issue = require('../models/api.model')
 
 const getAllIssues = async function(req, res) {
     const issues = await Issue.findAll()
-    res.status(201).send(issues)
+    res.status(200).send(issues)
 }
 
 const getIssueByPK = async function(req, res) {
@@ -49,18 +50,27 @@ const getIssueByPK = async function(req, res) {
     res.status(200).send(foundIssue)
 }
 
+const getIssuesByUser = async function(req,res) {
+    const userId = req.user.id
+    const issuesByUser = await Issue.findAll({where: { userId }})
+    if (!issuesByUser.length) {
+        throw new HttpError(404,"No issues available for this user")
+    }
+    return res.status(200).send(issuesByUser)
+}
+
 const createIssue = async function(req, res) {
-    console.log("Create issue controller hit")
     const { title, description, category} = req.body
     if (!title || !description || !category) {
+        req.missingFields = findMissing({ title, description, category })
         throw new HttpError(400,"Missing required fields")
     }
-    
-    const newIssue = await Issue.create({title,description,category});
+    const userId = req.user.id
+
+    const newIssue = await Issue.create({title,description,category,userId});
     
     res.status(200).json({
-        message: "Issue created",
-        title: newIssue.title
+        message: `Issue created. ${newIssue.category}`
     })
 }
 
@@ -83,7 +93,14 @@ const updateIssue = async function(req, res) {
     if (!foundIssue) {
         throw new HttpError(404,"Issue not found");
     }
+
+    const userId = req.user.id 
+    if (foundIssue.userId != userId) {
+        throw new HttpError(403,"Forbidden")
+    }
+
     if (!description && !status) {
+        req.missingFields = findMissing({ description, status })
         throw new HttpError(400,"Missing required fields");
     }
 
@@ -91,7 +108,7 @@ const updateIssue = async function(req, res) {
     
     if (status) {
         if (!Issue.getAttributes().status.values.includes(status)) {
-            throw new HttpError(400,"Invalid status")
+            throw new HttpError(422,"Invalid status")
         }
 
         foundIssue.status = status
@@ -99,11 +116,12 @@ const updateIssue = async function(req, res) {
         if (status === Issue.getAttributes().status.values[2] && resolveNote) {
             foundIssue.resolveNote = resolveNote
         }
-    } 
+    }
+
     await foundIssue.save();
     
     res.status(200).json({
-        message: "Updated issue"
+        message: `Updated issue. ${foundIssue.status}`
     });
 
 }
@@ -111,10 +129,19 @@ const updateIssue = async function(req, res) {
 const deleteIssue = async function(req, res) {
     const { id } = req.params
     const foundIssue = await Issue.findByPk(id)
+    
     if (!foundIssue) {
         throw new HttpError(404,"Issue not found");
     }
+
+    const userId = req.user.id 
+    if (foundIssue.userId != userId) {
+        throw new HttpError(403,"Forbidden")
+    }
+
+
     await foundIssue.destroy();
+    
     res.status(200).json({
         message: "Issue deleted"  
     })
@@ -122,7 +149,8 @@ const deleteIssue = async function(req, res) {
 }
 
 module.exports = {
-    getAllIssues, 
+    getAllIssues,
+    getIssuesByUser,
     getIssueByPK, 
     createIssue, 
     updateIssue, 

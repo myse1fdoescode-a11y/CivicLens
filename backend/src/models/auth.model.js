@@ -38,8 +38,7 @@ const User = sequelize.define(
             type: DataTypes.BIGINT,
             allowNull: false,
             validate: {
-                min: 8,
-                max: 15
+                is: /^\d{8,15}$/
             }
         }
     }
