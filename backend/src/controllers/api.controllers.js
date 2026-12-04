@@ -1,6 +1,7 @@
 const HttpError = require('../helpers/HttpError')
 const findMissing = require("../helpers/findMissing")
-const Issue = require('../models/api.model')
+const Issue = require('../models/api.Issue.model')
+const Vote = require('../models/api.IssueVote.model')
 // ? Temporary issue method
 
 // Initial mock-database
@@ -38,6 +39,15 @@ const Issue = require('../models/api.model')
 
 const getAllIssues = async function(req, res) {
     const issues = await Issue.findAll()
+    const issueIds = issues.map(issue => issue.id)
+    /* const votes = await Vote.findAll({
+        where: {
+            issueId: { [Op.in]: issueIds},
+            userId: req.user.id
+        },
+        attributes: ['issueId']
+    })
+    */ 
     res.status(200).send(issues)
 }
 
@@ -47,7 +57,12 @@ const getIssueByPK = async function(req, res) {
     if (!foundIssue) {
         throw new HttpError(404,'Issue not found');
     }
-    res.status(200).send(foundIssue)
+    const foundVote = Vote.findOne({ where: { userId: req.user.id, issueId: foundIssue.id }})
+
+    res.status(200).json({
+        foundIssue,
+        hasVoted: Boolean(foundVote)
+    })
 }
 
 const getIssuesByUser = async function(req,res) {
@@ -148,11 +163,47 @@ const deleteIssue = async function(req, res) {
 
 }
 
+const addVote = async function (req,res) {
+    const issueId = req.params.id
+    const foundIssue = await Issue.findByPk(issueId)
+    if (!foundIssue) {
+        throw new HttpError(404,"Issue not found")
+    }
+    const userId = req.user.id
+    const foundVote = await Vote.findOne({ where: { userId, issueId }})
+    if (foundVote) {
+        throw new HttpError(409,"Vote conflict")
+    }
+    
+    const newVote = await Vote.create({ issueId,userId })
+    res.status(201).json({
+        message: "added vote",
+        votedOn: foundIssue.id
+    })
+}
+
+const deleteVote = async function(req,res) {
+    const issueId = req.params.id
+    const foundIssue = Issue.findByPk(issueId)
+    if (!foundIssue) {
+        throw new HttpError(404,"Issue not Found")
+    }
+    const foundVote = await Vote.findOne({ where: { issueId, userId: req.user.id } })
+    if (!foundVote) {
+        throw new HttpError(404,"Vote does not exist")
+    }
+    await foundVote.destroy(foundVote)
+    res.status(200).json({
+        message: "Vote deleted"
+    })
+}
 module.exports = {
     getAllIssues,
     getIssuesByUser,
     getIssueByPK, 
     createIssue, 
     updateIssue, 
-    deleteIssue 
+    deleteIssue,
+    addVote,
+    deleteVote 
 }

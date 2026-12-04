@@ -49,11 +49,6 @@ const Issue = sequelize.define(
             allowNull: false,
             defaultValue: "unresolved"
         },
-        votes: {
-            type: DataTypes.BIGINT,
-            allowNull: false,
-            defaultValue: 0
-        },
         createdAt: {
             type: DataTypes.DATE,
             allowNull: false,
