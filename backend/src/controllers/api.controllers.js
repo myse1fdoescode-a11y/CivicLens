@@ -2,6 +2,7 @@ const HttpError = require('../helpers/HttpError')
 const findMissing = require("../helpers/findMissing")
 const Issue = require('../models/api.Issue.model')
 const Vote = require('../models/api.IssueVote.model')
+const validateId = require('../helpers/validateId')
 // ? Temporary issue method
 
 // Initial mock-database
@@ -53,6 +54,8 @@ const getAllIssues = async function(req, res) {
 
 const getIssueByPK = async function(req, res) {
     const { id } = req.params
+    validateId(id)
+
     const foundIssue = await Issue.findByPk(id)
     if (!foundIssue) {
         throw new HttpError(404,'Issue not found');
@@ -66,7 +69,9 @@ const getIssueByPK = async function(req, res) {
 }
 
 const getIssuesByUser = async function(req,res) {
-    const userId = req.user.id
+    const userId = req.params.id
+    validateId(userId)
+
     const issuesByUser = await Issue.findAll({where: { userId }})
     if (!issuesByUser.length) {
         throw new HttpError(404,"No issues available for this user")
@@ -103,6 +108,7 @@ TODO:
 const updateIssue = async function(req, res) {
     const { description, status, resolveNote } = req.body;
     const { id } = req.params
+    validateId(id)
     const foundIssue = await Issue.findByPk(id);
     
     if (!foundIssue) {
@@ -143,8 +149,9 @@ const updateIssue = async function(req, res) {
 
 const deleteIssue = async function(req, res) {
     const { id } = req.params
-    const foundIssue = await Issue.findByPk(id)
+    validateId(id)
     
+    const foundIssue = await Issue.findByPk(id)
     if (!foundIssue) {
         throw new HttpError(404,"Issue not found");
     }

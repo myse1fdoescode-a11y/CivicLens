@@ -6,7 +6,7 @@ const errorHandler = function (error,req,res,next) {
         error.message = "Internal Error"
     }
     if (error.status === 400) {
-        res.status(error.status).json({
+        return res.status(error.status).json({
             message: error.message,
             missingFields: req.missingFields
         })
