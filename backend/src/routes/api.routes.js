@@ -1,4 +1,6 @@
 const router = require('express').Router()
+const authRole = require('../middleware/auth.role')
+const validateId = require("../middleware/validateId")
 const {
     getAllIssues,
     getIssuesByUser,
@@ -10,16 +12,16 @@ const {
     deleteVote 
 } = require("../controllers/api.controllers")
 
-router.get('/issues', getAllIssues)
-router.get('/issues/user/:id',getIssuesByUser)
-router.get('/issues/id/:id',getIssueByPK)
+router.get('/issues',authRole('user','admin'), getAllIssues)
+router.get('/issues/user/:id',authRole('user','admin'), validateId,getIssuesByUser)
+router.get('/issues/id/:id',authRole('user','admin'), validateId,getIssueByPK)
 
-router.post('/issues', createIssue)
-router.post('/issues/vote/:id',addVote)
+router.post('/issues', authRole('user','admin'), createIssue)
+router.post('/issues/vote/:id', authRole('user','admin'),validateId,addVote)
 
-router.put('/issues/:id', updateIssue)
+router.put('/issues/:id', authRole('user','admin'), validateId, updateIssue)
 
-router.delete('/issues/vote/:id',deleteVote)
-router.delete('/issues/:id', deleteIssue)
+router.delete('/issues/vote/:id', authRole('user','admin'), validateId, deleteVote)
+router.delete('/issues/:id',authRole('user','admin'), validateId, deleteIssue)
 
 module.exports = router

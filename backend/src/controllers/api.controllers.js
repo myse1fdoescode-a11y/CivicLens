@@ -1,8 +1,8 @@
 const HttpError = require('../helpers/HttpError')
 const findMissing = require("../helpers/findMissing")
+const { Op } = require('sequelize')
 const Issue = require('../models/api.Issue.model')
 const Vote = require('../models/api.IssueVote.model')
-const validateId = require('../helpers/validateId')
 // ? Temporary issue method
 
 // Initial mock-database
@@ -39,43 +39,63 @@ const validateId = require('../helpers/validateId')
 }*/
 
 const getAllIssues = async function(req, res) {
-    const issues = await Issue.findAll()
+    let issues = await Issue.findAll()
     const issueIds = issues.map(issue => issue.id)
-    /* const votes = await Vote.findAll({
+    const votes = await Vote.findAll({
         where: {
             issueId: { [Op.in]: issueIds},
             userId: req.user.id
         },
         attributes: ['issueId']
     })
-    */ 
+    const votedIssueIds = new Set(votes.map(vote => vote.issueId));
+
+    issues = issues.map(issue => ({
+        ...issue.get({ plain: true}),
+        hasVoted: votedIssueIds.has(issue.id)
+    }))
+
     res.status(200).send(issues)
 }
 
 const getIssueByPK = async function(req, res) {
     const { id } = req.params
-    validateId(id)
-
+    
     const foundIssue = await Issue.findByPk(id)
     if (!foundIssue) {
         throw new HttpError(404,'Issue not found');
     }
-    const foundVote = Vote.findOne({ where: { userId: req.user.id, issueId: foundIssue.id }})
+    const foundVote = await Vote.findOne({ where: { userId: req.user.id, issueId: foundIssue.id }})
 
     res.status(200).json({
-        foundIssue,
+        ...foundIssue.get({ plain: true }),
         hasVoted: Boolean(foundVote)
     })
 }
 
 const getIssuesByUser = async function(req,res) {
     const userId = req.params.id
-    validateId(userId)
 
-    const issuesByUser = await Issue.findAll({where: { userId }})
+    let issuesByUser = await Issue.findAll({where: { userId }})
     if (!issuesByUser.length) {
         throw new HttpError(404,"No issues available for this user")
     }
+    const issueIds = issuesByUser.map(issue => issue.id)
+    const votes = await Vote.findAll({
+        where: {
+            issueId: {[Op.in] : issueIds},
+            userId: req.user.id
+        },
+        attributes: ['issueId']
+    })
+    
+    const votedIssueIds = new Set(votes.map(vote => vote.issueId))
+
+    issuesByUser = issuesByUser.map(issue => ({
+        ...issue.get({ plain: true }),
+        hasVoted: Boolean(votedIssueIds.has(issue.id))
+    }))
+
     return res.status(200).send(issuesByUser)
 }
 
@@ -94,21 +114,10 @@ const createIssue = async function(req, res) {
     })
 }
 
-/* 
-TODO: 
-    * Find out how to use model.update with sequalize
-    * create helper function similar to class function above
-    
-    ! Answer
-    * after retreiving an instance you can use the .update() method on the instance
-    * the same as .create():
-        * the objects you specify must match with the column names by name.
-        * Only the objects specified will be added
-*/
 const updateIssue = async function(req, res) {
+    console.log(req.user)
     const { description, status, resolveNote } = req.body;
     const { id } = req.params
-    validateId(id)
     const foundIssue = await Issue.findByPk(id);
     
     if (!foundIssue) {
@@ -116,7 +125,7 @@ const updateIssue = async function(req, res) {
     }
 
     const userId = req.user.id 
-    if (foundIssue.userId != userId) {
+    if (foundIssue.userId != userId && req.user.role !== 'admin') {
         throw new HttpError(403,"Forbidden")
     }
 
@@ -149,7 +158,6 @@ const updateIssue = async function(req, res) {
 
 const deleteIssue = async function(req, res) {
     const { id } = req.params
-    validateId(id)
     
     const foundIssue = await Issue.findByPk(id)
     if (!foundIssue) {
@@ -157,7 +165,7 @@ const deleteIssue = async function(req, res) {
     }
 
     const userId = req.user.id 
-    if (foundIssue.userId != userId) {
+    if (foundIssue.userId != userId && req.user.role !== 'admin') {
         throw new HttpError(403,"Forbidden")
     }
 

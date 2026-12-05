@@ -40,6 +40,11 @@ const User = sequelize.define(
             validate: {
                 is: /^\d{8,15}$/
             }
+        },
+        role:  {
+            type: DataTypes.ENUM('user','admin'),
+            allowNull: false,
+            defaultValue: 'user'
         }
     }
 )
