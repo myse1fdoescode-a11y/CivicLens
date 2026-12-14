@@ -11,6 +11,7 @@ const HOST = process.env.HOST
 const apiRoutes = require('./routes/api.routes')
 const authRoutes = require('./routes/auth.routes')
 const errorHandler = require('./middleware/errorHandler')
+const persistAppErrors = require('./middleware/persistAppErrors')
 const rateLimiter = require('./middleware/rateLimeter')
 const authToken = require("./middleware/authToken")
 
@@ -20,6 +21,7 @@ app.use(cors({ origin: "https://localhost:3000"}))
 app.use(authRoutes)
 app.use(authToken,apiRoutes)
 app.use(errorHandler)
+app.use(persistAppErrors)
 
 const startServer = async function () {
     try {

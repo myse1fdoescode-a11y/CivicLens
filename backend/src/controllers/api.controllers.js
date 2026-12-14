@@ -1,46 +1,14 @@
 const HttpError = require('../helpers/HttpError')
+const createLog = require('../helpers/createLog')
 const findMissing = require("../helpers/findMissing")
 const { Op } = require('sequelize')
 const Issue = require('../models/api.Issue.model')
 const Vote = require('../models/api.IssueVote.model')
-// ? Temporary issue method
-
-// Initial mock-database
-/*class Issue  {
-    static issues = [];
-    
-    constructor (title,description,category) {
-        this.id = Issue.issues.length + 1;
-        this.title = title;
-        this.description = description;
-        this.category = category;
-        this.status = "Unresolved";
-        this.createdAt = new Date().toISOString();
-        Issue.issues.push(this)
-    }
-
-    resolve(resolveNote) {
-        const date = new Date().toLocaleString()
-        this.status = `Resolved at ${date}`
-        if (resolveNote) {
-            this.resolveNote = resolveNote
-        }
-        return this.status
-    }
-
-    updateIssue(description,isResolved,resolveNote) {
-        if (description) {
-            this.description = description
-        }
-        if (isResolved) {
-            this.resolve(resolveNote)
-        }
-    }
-}*/
 
 const getAllIssues = async function(req, res) {
     let issues = await Issue.findAll()
     const issueIds = issues.map(issue => issue.id)
+    
     const votes = await Vote.findAll({
         where: {
             issueId: { [Op.in]: issueIds},
@@ -48,13 +16,13 @@ const getAllIssues = async function(req, res) {
         },
         attributes: ['issueId']
     })
-    const votedIssueIds = new Set(votes.map(vote => vote.issueId));
 
+    const votedIssueIds = new Set(votes.map(vote => vote.issueId));
     issues = issues.map(issue => ({
         ...issue.get({ plain: true}),
         hasVoted: votedIssueIds.has(issue.id)
     }))
-
+    
     res.status(200).send(issues)
 }
 
@@ -65,8 +33,8 @@ const getIssueByPK = async function(req, res) {
     if (!foundIssue) {
         throw new HttpError(404,'Issue not found');
     }
+    
     const foundVote = await Vote.findOne({ where: { userId: req.user.id, issueId: foundIssue.id }})
-
     res.status(200).json({
         ...foundIssue.get({ plain: true }),
         hasVoted: Boolean(foundVote)
@@ -107,8 +75,14 @@ const createIssue = async function(req, res) {
     }
     const userId = req.user.id
 
-    const newIssue = await Issue.create({title,description,category,userId});
+
+    if (!(Issue.getAttributes().category.values.includes(category))) {
+        throw new HttpError(400,'Invalid category')
+    }
+    const newIssue = await Issue.create({ title,description,category,userId});
     
+    
+    await createLog('database',true,'INFO',req.user.email,`issue created #${newIssue.id}`,req.user.id)
     res.status(200).json({
         message: `Issue created. ${newIssue.category}`
     })
@@ -138,7 +112,7 @@ const updateIssue = async function(req, res) {
     
     if (status) {
         if (!Issue.getAttributes().status.values.includes(status)) {
-            throw new HttpError(422,"Invalid status")
+            throw new HttpError(400,"Invalid status")
         }
 
         foundIssue.status = status
@@ -149,7 +123,8 @@ const updateIssue = async function(req, res) {
     }
 
     await foundIssue.save();
-    
+
+    await createLog('database',true,'INFO',req.user.email,`updated issue ${foundIssue.id}`,req.user.id)
     res.status(200).json({
         message: `Updated issue. ${foundIssue.status}`
     });
@@ -172,6 +147,7 @@ const deleteIssue = async function(req, res) {
 
     await foundIssue.destroy();
     
+    await createLog('database',true,'INFO',req.user.email,`deleted issue #${foundIssue.id}`,req.user.id)
     res.status(200).json({
         message: "Issue deleted"  
     })
@@ -191,9 +167,10 @@ const addVote = async function (req,res) {
     }
     
     const newVote = await Vote.create({ issueId,userId })
+
     res.status(201).json({
         message: "added vote",
-        votedOn: foundIssue.id
+        votedOn: newVote.issueId
     })
 }
 
@@ -207,6 +184,7 @@ const deleteVote = async function(req,res) {
     if (!foundVote) {
         throw new HttpError(404,"Vote does not exist")
     }
+    
     await foundVote.destroy(foundVote)
     res.status(200).json({
         message: "Vote deleted"

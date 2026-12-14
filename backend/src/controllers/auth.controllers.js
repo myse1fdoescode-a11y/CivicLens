@@ -1,4 +1,5 @@
 const HttpError = require("../helpers/HttpError")
+const createLog = require("../helpers/createLog")
 const findMissing = require("../helpers/findMissing")
 const User = require('../models/auth.model')
 const bcrypt = require('bcryptjs')
@@ -11,12 +12,12 @@ const register = async function(req,res) {
     
     if (!firstName || !email || !password || !phone ) {
         req.missingFields = findMissing({firstName, email, password, phone}) 
-        throw new HttpError(400,`Missing required fields`)
+        throw new HttpError(400,'Missing required fields')
     }
 
     const foundByEmail = await User.findOne({where: { email }})
     if (foundByEmail) {
-        throw new HttpError(409,"User already exists")
+        throw new HttpError(409,'Email already in use')
     }
 
     const hashedPassword = await bcrypt.hash(password,SALT)
@@ -33,7 +34,7 @@ const register = async function(req,res) {
         JWT_KEY,
         { expiresIn: "12h"}
     )
-
+    createLog('auth',true,'INFO',email,'user registered',newUser.id)
     res.status(201).json({
         message: `Account created ${newUser.email}`,
         authToken
@@ -44,17 +45,17 @@ const login = async function(req,res) {
     const { email, password } = req.body
     if (!email || !password) {
         req.missingFields = findMissing({ email,password })
-        throw new HttpError(400,`Missing required fields`)
+        throw new HttpError(400,'Missing required fields')
     }
 
     const foundUser = await User.findOne({where: { email }})
     if (!foundUser) {
-        throw new HttpError(401,"Invalid username or password")
+        throw new HttpError(401,'Invalid username or password')
     }
     
     const verifyPWD = await bcrypt.compare(password,foundUser.password)
     if (!verifyPWD) {
-        throw new HttpError(401,"Invalid username or password")
+        throw new HttpError(401,'Invalid username or password')
     }
     
     const authToken = jwt.sign(
