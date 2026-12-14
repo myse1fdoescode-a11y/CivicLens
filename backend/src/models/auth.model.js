@@ -45,6 +45,11 @@ const User = sequelize.define(
             type: DataTypes.ENUM('user','admin'),
             allowNull: false,
             defaultValue: 'user'
+        },
+        isBlocked: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: false
         }
     }
 )

@@ -10,16 +10,20 @@ const HOST = process.env.HOST
 
 const apiRoutes = require('./routes/api.routes')
 const authRoutes = require('./routes/auth.routes')
+const adminRoutes = require('./routes/security.routes')
+
 const errorHandler = require('./middleware/errorHandler')
 const persistAppErrors = require('./middleware/persistAppErrors')
 const rateLimiter = require('./middleware/rateLimeter')
 const authToken = require("./middleware/authToken")
+const authRole = require('./middleware/auth.role')
 
 app.use(rateLimiter)
 app.use(express.json())
 app.use(cors({ origin: "https://localhost:3000"}))
 app.use(authRoutes)
-app.use(authToken,apiRoutes)
+app.use(authToken,authRole('admin','user'), apiRoutes)
+app.use('/security',authRole('admin'),adminRoutes)
 app.use(errorHandler)
 app.use(persistAppErrors)
 
